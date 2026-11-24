@@ -75,6 +75,16 @@ BRILLIANTPAY_ADMIN_PASSWORD=<strong-unique-password>
 
 The account is created once when `python app.py` initializes the database. Do not put these values in source control.
 
+To replace the super user in an existing database, set these environment variables before starting the app:
+
+```text
+BRILLIANTPAY_SUPER_USER_REPLACEMENT_USERNAME=Mickey
+BRILLIANTPAY_SUPER_USER_REPLACEMENT_EMAIL=admin@brilliantdriving.school
+BRILLIANTPAY_SUPER_USER_REPLACEMENT_PASSWORD=<temporary-password>
+```
+
+The existing super-user record is updated in place so payment and message history remain linked. The new password is temporary: the user must choose a password meeting the app's password policy at next sign-in. This replacement runs only when the configured username or email differs from the current super user; remove the replacement variables after a successful startup. If multiple super users exist, resolve that ambiguity before starting with these variables. Do not store account passwords in source control.
+
 ### Provisioning the Restricted Accounts
 To create the bank reviewer and payment-entry accounts in an existing database, set all three variables for each role before starting the app:
 

@@ -1746,6 +1746,60 @@ def init_db():
                 "UPDATE payment SET bank_review_status = 'pending' "
                 "WHERE payment_category = 'bank' AND bank_review_status IS NULL"
             ))
+        replacement_username = os.environ.get(
+            "BRILLIANTPAY_SUPER_USER_REPLACEMENT_USERNAME", ""
+        ).strip()
+        replacement_email = os.environ.get(
+            "BRILLIANTPAY_SUPER_USER_REPLACEMENT_EMAIL", ""
+        ).strip().lower()
+        replacement_password = os.environ.get(
+            "BRILLIANTPAY_SUPER_USER_REPLACEMENT_PASSWORD", ""
+        )
+        if any((replacement_username, replacement_email, replacement_password)):
+            if not all((replacement_username, replacement_email, replacement_password)):
+                raise RuntimeError(
+                    "Set BRILLIANTPAY_SUPER_USER_REPLACEMENT_USERNAME, "
+                    "BRILLIANTPAY_SUPER_USER_REPLACEMENT_EMAIL, and "
+                    "BRILLIANTPAY_SUPER_USER_REPLACEMENT_PASSWORD together."
+                )
+            super_users = User.query.filter_by(role="super").all()
+            if len(super_users) > 1:
+                raise RuntimeError(
+                    "Cannot replace the super-user account because multiple "
+                    "super users exist."
+                )
+            super_user = super_users[0] if super_users else None
+            if not (
+                super_user
+                and super_user.username == replacement_username
+                and super_user.email == replacement_email
+            ):
+                conflicts = User.query.filter(
+                    or_(
+                        User.username == replacement_username,
+                        User.email == replacement_email,
+                    )
+                ).all()
+                for user in conflicts:
+                    if super_user is None or user.id != super_user.id:
+                        raise RuntimeError(
+                            "Cannot replace the super-user account: the username "
+                            "or email is already in use."
+                        )
+                if super_user is None:
+                    super_user = User(role="super")
+                super_user.username = replacement_username
+                super_user.email = replacement_email
+                super_user.set_password(replacement_password)
+                super_user.password_change_required = True
+                super_user.is_active = True
+                db.session.add(super_user)
+                db.session.commit()
+                print(
+                    f">>> Super user replaced: username={super_user.username}; "
+                    "password change required at next sign-in"
+                )
+
         bootstrap_password = os.environ.get("BRILLIANTPAY_ADMIN_PASSWORD")
         if bootstrap_password and not User.query.filter_by(role="super").first():
             super_user = User(
