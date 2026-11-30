@@ -279,6 +279,18 @@ def inject_csrf_token():
             avatar_id=avatar_id if avatar_id in AVATAR_IDS else "amani"
         )
 
+    def avatar_image_data_url(avatar_id):
+        avatar = next(
+            (item for item in AVATARS if item["id"] == avatar_id),
+            None,
+        )
+        if avatar is None:
+            avatar = next(item for item in AVATARS if item["id"] == "amani")
+        encoded_svg = base64.b64encode(
+            render_avatar_svg(avatar).encode("utf-8")
+        ).decode("ascii")
+        return f"data:image/svg+xml;base64,{encoded_svg}"
+
     unread_message_count = (
         Message.query.filter_by(
             recipient_id=current_user.id,
@@ -290,6 +302,7 @@ def inject_csrf_token():
     return {
         "csrf_token": csrf_token,
         "avatar_image_url": avatar_image_url,
+        "avatar_image_data_url": avatar_image_data_url,
         "unread_message_count": unread_message_count,
         "unread_notifications": (
             Message.query.filter_by(
@@ -313,6 +326,13 @@ def avatar_image(avatar_id):
     if not avatar:
         abort(404)
 
+    response = make_response(render_avatar_svg(avatar))
+    response.mimetype = "image/svg+xml"
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+def render_avatar_svg(avatar):
     hairstyle = (
         f'<path d="M22 45c0-23 13-34 28-34s28 11 28 34c-8-9-17-13-28-13S30 36 22 45z" fill="{avatar["hair"]}"/>',
         f'<path d="M19 48c0-25 12-37 31-37s31 12 31 37v20H69V47c-6-8-12-11-19-11s-14 3-19 11v21H19z" fill="{avatar["hair"]}"/>',
@@ -320,7 +340,7 @@ def avatar_image(avatar_id):
         f'<path d="M19 44c0-23 12-34 31-34s31 11 31 34c-8-8-18-12-31-12S27 36 19 44z" fill="{avatar["hair"]}"/><circle cx="24" cy="17" r="9" fill="{avatar["hair"]}"/><circle cx="76" cy="17" r="9" fill="{avatar["hair"]}"/>',
         f'<path d="M19 47c0-25 12-37 31-37s31 12 31 37l-9-7-7 6-7-6-8 7-8-7-8 7-7-6z" fill="{avatar["hair"]}"/>',
     )[avatar["style"]]
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
 <circle cx="50" cy="50" r="50" fill="{avatar["background"]}"/>
 <path d="M10 100c2-20 16-31 40-31s38 11 40 31" fill="{avatar["shirt"]}"/>
 <path d="M40 64h20v15H40z" fill="{avatar["skin"]}"/>
@@ -330,10 +350,6 @@ def avatar_image(avatar_id):
 <path d="M37 48h4m18 0h4" stroke="#38251f" stroke-width="3" stroke-linecap="round"/>
 <path d="M45 61q5 4 10 0" fill="none" stroke="#7f3e39" stroke-width="2" stroke-linecap="round"/>
 </svg>'''
-    response = make_response(svg)
-    response.mimetype = "image/svg+xml"
-    response.headers["Cache-Control"] = "public, max-age=86400"
-    return response
 
 
 @app.before_request
